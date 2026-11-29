@@ -6,7 +6,14 @@ Firefox 扩展：**按域名决定哪些请求走本地 Clash，其余直连。*
 
 系统代理是一刀切：开了，银行/内网/公司系统这些必须直连的站会变慢或直接不可用；不开，需要翻墙的站上不去。TUN 模式同样是全量劫持。这个扩展把分流决定放回浏览器里 —— 每个请求单独判断，命中规则的才交给代理。
 
-### 安装
+### 安装（推荐：商店一键装）
+
+**已上架 Firefox 附加组件商店**：[分域代理（Clash 分流）](https://addons.mozilla.org/firefox/addon/%E5%88%86%E5%9F%9F%E4%BB%A3%E7%90%86-clash-%E5%88%86%E6%B5%81/)
+
+点「添加到 Firefox」即可，**不需要**改 `xpinstall.signatures.required`，也不需要手动解压。
+装完在工具栏能看到图标（可能需要去 `about:addons` 把它固定出来）。
+
+### 安装（离线 / 自己装 xpi）
 
 **方式 A：临时加载**（重启浏览器失效，适合先试手感）
 
@@ -21,6 +28,8 @@ Firefox 扩展：**按域名决定哪些请求走本地 Clash，其余直连。*
 2. `about:addons` → 右上齿轮 → 「从文件安装附加组件」→ 选 `split-proxy-1.0.0.xpi`
 
 > 方式 B 需要 Firefox **140 或更高**（manifest 里 `strict_min_version: 140`）。这是因为 AMO 现在要求新扩展声明 `data_collection_permissions`，该字段从 140 起支持。
+>
+> 如果你已经装了 1.0.1（更新的一版图标），装这里的 1.0.0 会让版本号回退，Firefox 可能拒绝。
 
 ### 配好就能用
 

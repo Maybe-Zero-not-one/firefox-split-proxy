@@ -4,7 +4,11 @@ Firefox 扩展。规则内的站点走本地 Clash，其余保持直连。**只�
 
 仓库：<https://github.com/Maybe-Zero-not-one/firefox-split-proxy>（MIT）
 
-**下载**：到 [Releases](https://github.com/Maybe-Zero-not-one/firefox-split-proxy/releases/latest) 取 `split-proxy-1.0.1.xpi`，安装方式见那页说明。
+**安装（推荐）**：[Firefox 附加组件商店](https://addons.mozilla.org/en-US/firefox/addon/%E5%88%86%E5%9F%9F%E4%BB%A3%E7%90%86-clash-%E5%88%86%E6%B5%81/) 一键安装 —— 无需改任何设置。
+
+**离线安装**：[Releases](https://github.com/Maybe-Zero-not-one/firefox-split-proxy/releases/latest) 取 `split-proxy-1.0.1.xpi`（需要 `xpinstall.signatures.required=false`）。
+
+> 两个渠道当前的版本号不同：商店是 **1.0.0**，Releases 是 **1.0.1**。差别只有图标 —— 1.0.1 把单文件 SVG 换成六档 PNG（16/32/48/64/96/128），功能、规则、设置项完全一致。1.0.1 尚未提交到商店；提上去并审核通过后两边会一致。
 
 ```
                     ┌─ 规则内（github.com …）→ 127.0.0.1:7897 (Clash) → 出口 211.20.x.x
