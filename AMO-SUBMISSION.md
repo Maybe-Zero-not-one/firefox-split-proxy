@@ -159,7 +159,7 @@ what you are reviewing.
 如果已经选了「是」并把上传框展开了，就传这个文件：
 
 ```
-dist/split-proxy-1.0.0-source.zip    36.3 KB
+_dist/split-proxy-dist/split-proxy-1.0.0-source.zip    36.3 KB
 ```
 
 它包含 `src/`（8 个源文件）+ `test/`（4 个脚本）+ `BUILD.md` + `README.md` + `LICENSE` +
@@ -172,17 +172,17 @@ dist/split-proxy-1.0.0-source.zip    36.3 KB
 ## 上传前检查清单
 
 ```powershell
-cd fxvpn
+cd firefox-addons\split-proxy
 node test/match.test.mjs      # 48 条
 node test/static.test.mjs     # 37 条（含 web-ext lint = 0 error / 0 warning）
 node test/live.test.mjs       # 10 条（真 Firefox）
-node test/build.mjs           # 产出 dist/split-proxy-1.0.0.xpi
+node test/build.mjs           # 产出 _dist/split-proxy-dist/split-proxy-1.0.0.xpi
 ```
 
 - [ ] `web-ext lint` 零 error 零 warning
 - [ ] 版本号比上一次提交大（首次随意，之后必须递增）
 - [ ] 隐私政策填了（AMO 现在强制）
 - [ ] Notes to Reviewer 里说清了 `<all_urls>` 和联网那一次
-- [ ] 上传 `dist/split-proxy-1.0.0.xpi`
+- [ ] 上传 `_dist/split-proxy-dist/split-proxy-1.0.0.xpi`
 - [ ] 「需要提交源代码吗」按实际情况选：本扩展**无构建步骤**，应选**否**；
-      若已选「是」，上传 `dist/split-proxy-1.0.0-source.zip`
+      若已选「是」，上传 `_dist/split-proxy-dist/split-proxy-1.0.0-source.zip`

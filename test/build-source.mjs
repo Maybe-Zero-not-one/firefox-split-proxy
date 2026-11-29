@@ -15,7 +15,8 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
-const DIST = path.join(ROOT, 'dist');
+// 产物与 build.mjs 同一个落点：firefox-addons\_dist\split-proxy-dist\
+const DIST = path.join(ROOT, '..', '_dist', 'split-proxy-dist');
 
 const version = JSON.parse(await fs.readFile(path.join(ROOT, 'src', 'manifest.json'), 'utf8')).version;
 const out = path.join(DIST, `split-proxy-${version}-source.zip`);

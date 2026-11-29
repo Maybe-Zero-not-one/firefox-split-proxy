@@ -11,7 +11,9 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SRC = path.resolve(HERE, '..', 'src');
-const DIST = path.resolve(HERE, '..', 'dist');
+// 产物不落在插件目录里：按工作区规范统一进 firefox-addons\_dist\<包名>-dist\
+// 插件目录保持"只有源码 + git"，打包产物按版本归到 _dist，回退时手里有旧包。
+const DIST = path.resolve(HERE, '..', '..', '_dist', 'split-proxy-dist');
 
 await fs.mkdir(DIST, { recursive: true });
 const version = JSON.parse(await fs.readFile(path.join(SRC, 'manifest.json'), 'utf8')).version;

@@ -55,7 +55,7 @@ Firefox 是 **release 渠道**，默认拒绝未签名扩展，两条路选一�
 
 ```
 about:debugging#/runtime/this-firefox
-→ 临时载入附加组件 → 选 fxvpn/src/manifest.json
+→ 临时载入附加组件 → 选 firefox-addons\split-proxy\src\manifest.json
 ```
 
 适合先试试手感。缺点：每次重启 Firefox 都要重来。
@@ -63,7 +63,7 @@ about:debugging#/runtime/this-firefox
 ### 方式 B：装 xpi 并允许未签名（长期用）
 
 1. `about:config` → `xpinstall.signatures.required` 设为 `false`
-2. `about:addons` → 右上齿轮 → 从文件安装附加组件 → 选 `fxvpn/dist/split-proxy-1.0.1.xpi`
+2. `about:addons` → 右上齿轮 → 从文件安装附加组件 → 选 `firefox-addons\_dist\split-proxy-dist\split-proxy-1.0.1.xpi`
 
 > 你机器上 `D:\Firefox` 可写（当前用户不是管理员但目录权限允许），
 > 所以也可以走企业策略法（`distribution/policies.json` 里 `ExtensionSettings` 白名单），
@@ -112,12 +112,12 @@ IP-CIDR,10.0.0.0/8          ← 按 IP 段（少见，本地分流一般用不�
 ## 开发
 
 ```powershell
-cd fxvpn
+cd firefox-addons\split-proxy
 node test/match.test.mjs     # 48 条 · 规则引擎（纯函数，0.1 秒）
 node test/static.test.mjs    # 43 条 · manifest/语法/id 一致性/官方 lint（=AMO 那套）
 node test/live.test.mjs      # 10 条 · 真 Firefox 装扩展 + 真分流验证（约 40 秒）
-node test/build.mjs          # 打包成 dist/*.xpi
-node test/build-source.mjs   # 打 AMO 的源码包 dist/*-source.zip
+node test/build.mjs          # 打包成 _dist/split-proxy-dist/*.xpi
+node test/build-source.mjs   # 打 AMO 的源码包 _dist/split-proxy-dist/*-source.zip
 ```
 
 ## AMO 上架状态检查
@@ -149,8 +149,6 @@ src/
   bg.js           proxy.onRequest 决策 + 设置存储 + 与 UI 通信
   popup.html/js   工具栏弹窗：总开关、出口测试、最近走过的域
   options.html/js 规则编辑
-dist/
-  split-proxy-1.0.1.xpi
 test/
   match.test.mjs  48 条
   static.test.mjs 37 条

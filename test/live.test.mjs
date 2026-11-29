@@ -33,7 +33,7 @@ const freePort = () => new Promise((res) => {
 
 /** 复制一份 src 到临时目录，按 patch 改其中的默认设置（用来做"必死代理"这类对照） */
 async function buildVariant(patch, { id }) {
-  const dir = path.join(os.tmpdir(), `fxvpn-build-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`);
+  const dir = path.join(os.tmpdir(), `split-proxy-build-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`);
   await fs.cp(SRC, dir, { recursive: true });
   // 改扩展 id，避免两个变体互相顶掉
   const mfPath = path.join(dir, 'manifest.json');
@@ -98,7 +98,7 @@ const ok = (cond, label, detail) => {
 };
 
 async function withBrowser(fn) {
-  const PROFILE = path.join(os.tmpdir(), `fxvpn-prof-${Date.now()}`);
+  const PROFILE = path.join(os.tmpdir(), `split-proxy-prof-${Date.now()}`);
   const port = await freePort();
   await fs.mkdir(PROFILE, { recursive: true });
   const ff = spawn(FIREFOX, ['-no-remote', '-new-instance', '-headless',

@@ -17,9 +17,9 @@
 
 ```powershell
 # 1. 进项目
-cd fxvpn
+cd firefox-addons\split-proxy
 
-# 2. 打包（唯一一步。产出 dist/split-proxy-<version>.xpi）
+# 2. 打包（唯一一步。产出 ..\_dist\split-proxy-dist\split-proxy-<version>.xpi）
 node test/build.mjs
 ```
 
@@ -30,19 +30,19 @@ node test/build.mjs
 把 `src/` 目录的内容压成 zip，然后改扩展名为 `.xpi`。
 
 为什么不用 `Compress-Archive`：它会在包里带一层顶层目录，Firefox 装不上。
-为什么临时 zip 放在 `dist/` 而不是系统临时目录：跨盘 rename 会 `EXDEV`。
+为什么临时 zip 放在产物目录而不是系统临时目录：跨盘 rename 会 `EXDEV`。
 
 你也可以完全不用这个脚本，任何保持**扁平结构**（`manifest.json` 在 zip 根目录）的打包方式
 都产出一模一样的包，例如：
 
 ```bash
-cd src && zip -r ../dist/split-proxy-1.0.0.xpi .
+cd src && zip -r ../../_dist/split-proxy-dist/split-proxy-1.0.0.xpi .
 ```
 
 ## 提交的包与仓库的对应关系
 
 ```
-提交的包 dist/split-proxy-1.0.0.xpi
+提交的包 _dist/split-proxy-dist/split-proxy-1.0.0.xpi
    ├── manifest.json    ←  src/manifest.json
    ├── bg.js            ←  src/bg.js
    ├── match.js         ←  src/match.js

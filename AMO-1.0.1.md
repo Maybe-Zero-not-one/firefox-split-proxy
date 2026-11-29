@@ -7,8 +7,8 @@
 ## 上传哪个文件
 
 ```
-dist/split-proxy-1.0.1.xpi        39.1 KB     ← 这个
-dist/split-proxy-1.0.1-source.zip 75.3 KB     ← 只在表单问「是否用构建工具」选"是"时才传
+_dist/split-proxy-dist/split-proxy-1.0.1.xpi        39.1 KB     ← 这个
+_dist/split-proxy-dist/split-proxy-1.0.1-source.zip 75.3 KB     ← 只在表单问「是否用构建工具」选"是"时才传
 ```
 
 版本号已经在 `manifest.json` 里写成 `1.0.1`，比商店上的 1.0.0 大，AMO 接受。
@@ -97,7 +97,7 @@ https://addons.mozilla.org/firefox/addon/split-proxy/
 ## 提交后的检查
 
 ```powershell
-cd fxvpn
+cd firefox-addons\split-proxy
 node test/amo-check.mjs split-proxy --watch     # 改了 slug 的话
 node test/amo-check.mjs "分域代理-clash-分流" --watch   # 没改
 ```

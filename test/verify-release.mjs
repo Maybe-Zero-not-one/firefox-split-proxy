@@ -5,7 +5,7 @@
  * 上传错了包、打包漏了文件这类问题只有这条路能抓到。
  *
  * 用法：node test/verify-release.mjs [xpi 路径]
- *   不传路径就用 dist/split-proxy-1.0.0.xpi
+ *   不传路径就用 ..\_dist\split-proxy-dist\split-proxy-<manifest 版本>.xpi
  */
 import { spawn } from 'node:child_process';
 import net from 'node:net';
@@ -22,7 +22,7 @@ const FIREFOX = process.env.FX_BIN || 'D:\\Firefox\\firefox.exe';
  * manifest 提到 1.0.1 了这里还指着 1.0.0.xpi，一跑就 ENOENT。
  */
 const VER = JSON.parse(await fs.readFile(path.join(ROOT, 'src', 'manifest.json'), 'utf8')).version;
-const XPI = path.resolve(process.argv[2] || path.join(ROOT, 'dist', `split-proxy-${VER}.xpi`));
+const XPI = path.resolve(process.argv[2] || path.join(ROOT, '..', '_dist', 'split-proxy-dist', `split-proxy-${VER}.xpi`));
 
 const freePort = () => new Promise((res) => {
   const s = net.createServer();
@@ -36,7 +36,7 @@ const ok = (cond, label, detail) => {
 };
 
 async function withBrowser(fn) {
-  const PROFILE = path.join(os.tmpdir(), `fxvpn-rel-${Date.now()}`);
+  const PROFILE = path.join(os.tmpdir(), `split-proxy-rel-${Date.now()}`);
   const port = await freePort();
   await fs.mkdir(PROFILE, { recursive: true });
   const ff = spawn(FIREFOX, ['-no-remote', '-new-instance', '-headless',
