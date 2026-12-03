@@ -43,7 +43,7 @@ ok(mf.background?.type === 'module', 'background 声明为 module（bg.js 里有
 
 // ── 2. 文件都在 ────────────────────────────────────────────────────
 const files = [
-  'match.js', 'bg.js', 'popup.html', 'popup.js', 'options.html', 'options.js', 'icon.svg',
+  'match.js', 'purity.js', 'bg.js', 'popup.html', 'popup.js', 'options.html', 'options.js', 'icon.svg',
 ];
 for (const f of files) {
   const exists = await fs.stat(path.join(SRC, f)).then(() => true).catch(() => false);
@@ -66,7 +66,7 @@ for (const f of new Set(referenced)) {
 }
 
 // ── 3. JS 语法 ─────────────────────────────────────────────────────
-for (const f of ['match.js', 'bg.js', 'popup.js', 'options.js']) {
+for (const f of ['match.js', 'purity.js', 'bg.js', 'popup.js', 'options.js']) {
   const r = spawnSync(process.execPath, ['--input-type=module', '--check'], {
     input: await read(f), encoding: 'utf8',
   });
@@ -123,9 +123,53 @@ for (const f of ['popup.html', 'options.html']) {
   ok(/\{\s*urls:\s*\['<all_urls>'\]\s*\}/.test(bg), 'onRequest 注册时带了 <all_urls> 过滤器');
 }
 
+// ── 6b. 纯净度检测的接入点 ─────────────────────────────────────────
+//
+// 这几条挡的是"功能悄悄失效"：检测还在跑，但测到的是本机 IP 而不是节点 IP，
+// 结论看着正常，其实完全没意义。
+{
+  const bg = await read('bg.js');
+  const popupJs = await read('popup.js');
+  const popupHtml = await read('popup.html');
+  const code = bg.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+
+  ok(/from '\.\/purity\.js'/.test(bg), 'bg.js 从 purity.js 引入判定逻辑');
+  ok(/from '\.\/match\.js'/.test(bg) && /isProbeHost/.test(bg), 'bg.js 引入 isProbeHost（探测域名识别）');
+
+  // 消息名必须对得上（扩展里最常见的静默失败：发了没人接）
+  for (const t of ['purity', 'purityLast']) {
+    ok(new RegExp(`msg\\?\\.type === '${t}'`).test(code), `bg.js 处理了 "${t}" 消息`);
+    ok(new RegExp(`type: '${t}'`).test(popupJs), `popup.js 发了 "${t}" 消息`);
+  }
+
+  // 总开关关掉时必须明确拒绝，而不是给一个假结论
+  ok(/settings\.mode === 'direct'/.test(code), '检测前检查总开关（关掉时测的是本机 IP）');
+  ok(/现在测到的是本机 IP/.test(bg), '拒绝时把原因说清楚');
+
+  // 并发保护
+  ok(/purityInFlight/.test(code), '连点检测时复用同一个请求（避免撞速率限制）');
+
+  // UI 元素
+  for (const id of ['pScore', 'pIp', 'pBody', 'pErr', 'pMeta', 'btnPurity']) {
+    ok(popupHtml.includes(`id="${id}"`), `popup.html 有 #${id}`);
+  }
+
+  // 界面不许用 innerHTML（AMO 会标 UNSAFE_VAR_ASSIGNMENT，且这里有 API 返回的字符串）
+  ok(!/\.innerHTML\s*=/.test(popupJs), 'popup.js 不用 innerHTML（用 DOM API 拼）');
+  ok(/textContent/.test(popupJs), 'popup.js 用 textContent 写文本');
+
+  /* IPv6 出口的处理。
+   *
+   * 直连实测发现本机出口是 IPv6（2409:...），而 ip-api.com 只有 IPv4 查询接口 ——
+   * 那一家必然失败。不特殊处理的话，用户会看到一条看不懂的失败记录，
+   * 或者以为扩展坏了。 */
+  ok(/ipv4Only/.test(code), 'PROBE_SOURCES 标了 ipv4Only');
+  ok(/isIpv6/.test(code), '有 IPv6 判断');
+  ok(/只支持 IPv4/.test(bg), 'IPv6 出口时对 IPv4-only 来源给出明确说明');
+  ok(/api4\.ipify\.org/.test(code), '优先取 IPv4 出口（api4.ipify.org）');
+}
+
 // ── 7. 官方校验器（web-ext lint = AMO 审核用的同一套）──────────────
-// 这条挡的是回归：innerHTML、缺 data_collection_permissions、min_version 不够，
-// 都会在这里变成非零，而不是等提交到 AMO 才被打回。
 {
   // Windows 上 web-ext 是 .ps1（npm 全局装的 shim），直接 spawnSync 找不到，要过 shell；
   // 但 shell + 数组参数会有 DEP0190 警告。改成拼一整个命令行串，参数都自己加引号。

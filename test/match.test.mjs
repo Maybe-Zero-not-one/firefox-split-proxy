@@ -2,7 +2,7 @@
  * 规则引擎的测试。不需要浏览器 —— match.js 是纯函数。
  * 分流写错的表现是"某天某站莫名其妙走错路"，很难当场发现，所以这块要钉死。
  */
-import { parseRule, parseRules, matchRule, ipInCidr, hostOf, decideTarget, describeRule } from '../src/match.js';
+import { parseRule, parseRules, matchRule, ipInCidr, hostOf, decideTarget, describeRule, isProbeHost } from '../src/match.js';
 
 let pass = 0;
 const fails = [];
@@ -84,6 +84,41 @@ eq(decideTarget('https://x.com/', {}), 'direct', '空设置不炸');
 const d = describeRule({ kind: 'DOMAIN-SUFFIX', value: 'a.com' });
 eq(d.label, '域名后缀', 'describeRule 中文名');
 eq(d.text, 'DOMAIN-SUFFIX,a.com', 'describeRule 文本');
+
+// ── 探测域名强制走代理 ────────────────────────────────────────────
+//
+// 纯净度检测的 fetch 会被 proxy.onRequest 拦一次。如果探测域名按普通规则走，
+// 它们不在用户的规则里 → 直连 → 拿到本机 IP，"检测"就变成了"测自己"。
+// 所以 match.js 有一张 PROBE_HOSTS 表，优先级在用户规则之前。
+{
+  const noRules = { mode: 'proxy', defaultTarget: 'direct', rules: [] };
+
+  ok(isProbeHost('api.ipify.org'), 'ipify 是探测域名');
+  ok(isProbeHost('ip-api.com'), 'ip-api 是探测域名');
+  ok(isProbeHost('www.cloudflare.com'), 'cloudflare 子域是探测域名');
+  ok(isProbeHost('scamalytics.com'), 'scamalytics 是探测域名');
+  ok(!isProbeHost('baidu.com'), '普通站不是探测域名');
+  ok(!isProbeHost('notipify.org'), '仿冒域名不算（不做子串匹配）');
+  ok(!isProbeHost(''), '空串不炸');
+  ok(!isProbeHost(null), 'null 不炸');
+
+  eq(decideTarget('https://api.ipify.org?format=json', noRules), 'proxy', '没有规则时探测域名也走代理');
+  eq(decideTarget('https://ip-api.com/json/1.2.3.4', noRules), 'proxy', 'ip-api 走代理');
+  eq(decideTarget('https://www.cloudflare.com/cdn-cgi/trace', noRules), 'proxy', 'cloudflare trace 走代理');
+  eq(decideTarget('https://baidu.com', noRules), 'direct', '普通站还是直连');
+
+  // 用户规则不能把探测域名抢走
+  const kwIP = { ...noRules, rules: [{ kind: 'DOMAIN-KEYWORD', value: 'nonexistent' }] };
+  eq(decideTarget('https://api.ipify.org', kwIP), 'proxy', '无关规则不影响探测');
+
+  // 总开关关掉 = 全直连，探测也一样（此时检测会明确报错，不会给假结论）
+  eq(decideTarget('https://api.ipify.org', { ...noRules, mode: 'direct' }), 'direct', '总开关关掉时探测也直连');
+
+  // 显式关掉 probeViaProxy
+  eq(decideTarget('https://api.ipify.org', { ...noRules, probeViaProxy: false }), 'direct', 'probeViaProxy:false 时探测走直连');
+  // 没写这个字段时默认开启（老配置升级上来也要能用）
+  eq(decideTarget('https://api.ipify.org', { mode: 'proxy', defaultTarget: 'direct', rules: [] }), 'proxy', '字段缺省时默认走代理');
+}
 
 // ── 汇总 ──────────────────────────────────────────────────────────
 if (fails.length) {

@@ -104,6 +104,37 @@ export function hostOf(url) {
 }
 
 /**
+ * 纯净度检测要访问的域名 —— 这些**永远走代理**，不管用户规则怎么写。
+ *
+ * 为什么必须有这个：面板里的 fetch 会被 proxy.onRequest 拦一次，
+ * 而检测域名（api.ipify.org 之类）不在用户的规则里，于是走直连 ——
+ * 拿到的是本机 IP，不是节点 IP，整个检测就变成了"测自己"。
+ *
+ * 也不能把它们塞进用户规则：那会污染规则列表、污染统计，
+ * 用户点开规则设置会看到一堆自己不认识的域名。
+ *
+ * 所以单开一张表，在 decideTarget 里优先匹配。
+ */
+const PROBE_HOSTS = [
+  'api.ipify.org',
+  'api4.ipify.org',   // 强制 IPv4 版本：有几家 API 只认 IPv4
+  'ifconfig.me',
+  'ipinfo.io',
+  'ip-api.com',
+  'ipwho.is',
+  'proxycheck.io',
+  'scamalytics.com',
+  'cloudflare.com',   // cdn-cgi/trace
+];
+
+/** 这个 host 是不是检测专用域名 */
+export function isProbeHost(hostname) {
+  const host = String(hostname ?? '').toLowerCase();
+  if (!host) return false;
+  return PROBE_HOSTS.some((p) => host === p || host.endsWith('.' + p));
+}
+
+/**
  * 决定一个 URL 该走哪边。
  *
  * @param url 完整 URL
@@ -117,6 +148,12 @@ export function decideTarget(url, settings) {
   if (s.mode === 'direct') return 'direct';
   const host = hostOf(url);
   if (!host) return 'direct';
+
+  /* 检测域名走代理，且必须是**第一条**判断 —— 放在规则后面的话，
+   * 用户如果写了 defaultTarget:'proxy' 之外的配置，或者恰好有
+   * DOMAIN-KEYWORD 规则把 ip 之类拦掉，就会落到直连。 */
+  if (s.probeViaProxy !== false && isProbeHost(host)) return 'proxy';
+
   const rules = Array.isArray(s.rules) ? s.rules : [];
   for (const rule of rules) {
     if (matchRule(rule, host)) return 'proxy';

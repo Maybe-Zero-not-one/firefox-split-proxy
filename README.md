@@ -6,9 +6,11 @@ Firefox 扩展。规则内的站点走本地 Clash，其余保持直连。**只�
 
 **安装（推荐）**：[Firefox 附加组件商店](https://addons.mozilla.org/en-US/firefox/addon/%E5%88%86%E5%9F%9F%E4%BB%A3%E7%90%86-clash-%E5%88%86%E6%B5%81/) 一键安装 —— 无需改任何设置。
 
-**离线安装**：[Releases](https://github.com/Maybe-Zero-not-one/firefox-split-proxy/releases/latest) 取 `split-proxy-1.0.1.xpi`（需要 `xpinstall.signatures.required=false`）。
+**离线安装**：[Releases](https://github.com/Maybe-Zero-not-one/firefox-split-proxy/releases/latest) 取 `split-proxy-1.1.0.xpi`（需要 `xpinstall.signatures.required=false`）。
 
-> 两个渠道当前的版本号不同：商店是 **1.0.0**，Releases 是 **1.0.1**。差别只有图标 —— 1.0.1 把单文件 SVG 换成六档 PNG（16/32/48/64/96/128），功能、规则、设置项完全一致。1.0.1 尚未提交到商店；提上去并审核通过后两边会一致。
+> 两个渠道当前的版本号不同：商店是 **1.0.0**，本地/Releases 是 **1.1.0**。
+> 1.0.1 只换了图标（单文件 SVG → 六档 PNG）；**1.1.0 加了出口 IP 纯净度检测**，是功能更新。
+> 商店里的版本还没有这个功能。
 
 ```
                     ┌─ 规则内（github.com …）→ 127.0.0.1:7897 (Clash) → 出口 211.20.x.x
@@ -63,7 +65,7 @@ about:debugging#/runtime/this-firefox
 ### 方式 B：装 xpi 并允许未签名（长期用）
 
 1. `about:config` → `xpinstall.signatures.required` 设为 `false`
-2. `about:addons` → 右上齿轮 → 从文件安装附加组件 → 选 `firefox-addons\_dist\split-proxy-dist\split-proxy-1.0.1.xpi`
+2. `about:addons` → 右上齿轮 → 从文件安装附加组件 → 选 `firefox-addons\_dist\split-proxy-dist\split-proxy-1.1.0.xpi`
 
 > 你机器上 `D:\Firefox` 可写（当前用户不是管理员但目录权限允许），
 > 所以也可以走企业策略法（`distribution/policies.json` 里 `ExtensionSettings` 白名单），
@@ -89,6 +91,51 @@ IP-CIDR,10.0.0.0/8          ← 按 IP 段（少见，本地分流一般用不�
 > 如果那个 CDN 域在国内能连，页面照样能用；如果连不上，就得把 CDN 域也加进规则。
 > 实测过：给 baidu 只放行 `baidu.com` 不行，还得放行 `bdstatic.com`、`bdimg.com`，
 > 否则页面主文档能开、样式脚本全挂。
+
+## 出口 IP 纯净度检测（1.1.0 新增）
+
+点面板上「检测纯净度」，它问 5 个来源，告诉你**现在这个节点到底能不能用**：
+
+```
+出口 IP  211.20.157.199      干净        100
+Taiwan · Chunghwa Telecom Co., Ltd.
+· 只有 1 家明确说"非机房"，其余没给判断 —— 别当铁证
+· 欺诈分 0/100，低
+经 HTTP 127.0.0.1:7897 · 欺诈分源 Low Risk · 耗时 4.8s
+```
+
+查了四件事：
+
+| 维度 | 来源 | 为什么重要 |
+|---|---|---|
+| 是不是机房 IP | ip-api（hosting）、proxycheck（type） | **最硬的指标**。机房 IP 在注册、支付、流媒体风控里基本秒拒 |
+| 有没有被标代理 | ip-api（proxy）、proxycheck（proxy） | 被公开收录的 IP，很多站直接拦 |
+| 欺诈分 | scamalytics | 0–100，聚合风控源的历史行为 |
+| 归属一致性 | 四家交叉 | 城市不一致通常是数据旧；**国家不一致**说明这个段换过手 |
+
+### 一个必须知道的判断陷阱
+
+**欺诈分 0 ≠ 纯净。** 实测 `8.8.8.8`（Google DNS，铁打机房）欺诈分也是 0/100。
+Fraud Score 衡量的是「这个 IP 有没有干过坏事」，不是「它是不是住宅 IP」。
+两个维度必须分开看 —— 扩展会分别报，不合并成一个数字糊弄过去。
+
+### 检测请求为什么不会被你的规则带偏
+
+面板里的 `fetch` 也会被 `proxy.onRequest` 拦一次。检测域名（`ip-api.com` 之类）不在你的
+规则里，按普通逻辑会走**直连** —— 那测到的就是本机 IP，等于在测自己。
+
+所以 `match.js` 里有一张 `PROBE_HOSTS` 表，优先级在用户规则**之前**：
+检测域名永远走代理，且这个列表不写进你的规则（不会污染规则列表和统计）。
+
+总开关关掉时，检测会**明确拒绝**而不是给个假结果：
+
+```
+⚠ 分流已关闭（全部直连）—— 现在测到的是本机 IP，不是节点 IP。先打开开关。
+```
+
+### 想关掉
+
+设置里 `probeViaProxy: false` 可以让检测跟着普通规则走（一般是调试用）。
 
 ## 与 Clash 的关系
 
@@ -145,13 +192,15 @@ node test/amo-check.mjs 分域代理-clash-分流 --apply
 ```
 src/
   manifest.json   MV2（Firefox 对 MV2 支持最完整，proxy API 也够用）
-  match.js        规则解析与匹配（纯函数，能直接跑 Node 测试）
-  bg.js           proxy.onRequest 决策 + 设置存储 + 与 UI 通信
-  popup.html/js   工具栏弹窗：总开关、出口测试、最近走过的域
+  match.js        规则解析与匹配 + 探测域名表（纯函数，能直接跑 Node 测试）
+  purity.js       纯净度判定：多源归一、机房/代理/欺诈分、评级与评分（纯函数）
+  bg.js           proxy.onRequest 决策 + 设置存储 + 纯净度检测 + 与 UI 通信
+  popup.html/js   工具栏弹窗：总开关、出口测试、纯净度检测、最近走过的域
   options.html/js 规则编辑
 test/
-  match.test.mjs  48 条
-  static.test.mjs 37 条
+  match.test.mjs  64 条（含探测域名强制走代理）
+  purity.test.mjs 65 条（多源归一、判定、分数）
+  static.test.mjs 76 条（含 web-ext lint 零 error/warning）
   live.test.mjs   10 条
   build.mjs       打包
 ```

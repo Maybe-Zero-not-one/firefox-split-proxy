@@ -13,7 +13,7 @@
   }
   * { box-sizing: border-box; }
   body {
-    width: 340px; margin: 0; padding: 14px 16px 12px;
+    width: 360px; margin: 0; padding: 14px 16px 12px;
     font: 13px/1.5 -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
     background: var(--bg); color: var(--fg);
   }
@@ -58,6 +58,34 @@
   .hint { margin-top: 9px; font-size: 11px; color: var(--dim); }
   #result { margin-top: 8px; font: 11px/1.5 ui-monospace, Consolas, monospace;
             color: var(--dim); word-break: break-all; display: none; }
+
+  /* ── 纯净度检测 ── */
+  .purity { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
+  .purity-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .purity-title { font-weight: 600; font-size: 12px; }
+  .purity-score { font: 600 18px/1 ui-monospace, Consolas, monospace; }
+  .purity-score.s-clean { color: var(--ok); }
+  .purity-score.s-ok { color: var(--ok); }
+  .purity-score.s-warn { color: #d97706; }
+  .purity-score.s-bad { color: var(--bad); }
+  .purity-ip {
+    margin-top: 4px; font: 11px/1.5 ui-monospace, Consolas, monospace;
+    color: var(--dim); word-break: break-all;
+  }
+  .purity-body { margin-top: 6px; display: none; }
+  .purity-body.on { display: block; }
+  .purity-note {
+    font-size: 11px; color: var(--dim); padding: 2px 0 2px 10px;
+    position: relative; line-height: 1.45;
+  }
+  .purity-note::before { content: "·"; position: absolute; left: 2px; }
+  .purity-note.bad { color: var(--bad); }
+  .purity-note.warn { color: #d97706; }
+  .purity-note.ok { color: var(--ok); }
+  .purity-err { margin-top: 6px; font-size: 11px; color: var(--bad); line-height: 1.5; }
+  .purity-err:empty { display: none; }
+  .purity-meta { margin-top: 6px; font: 10px/1.5 ui-monospace, Consolas, monospace; color: var(--dim); }
+  .purity-meta:empty { display: none; }
 </style>
 </head>
 <body>
@@ -92,6 +120,21 @@
     <button id="btnOptions">规则设置</button>
   </div>
   <div id="result"></div>
+
+  <div class="purity">
+    <div class="purity-head">
+      <span class="purity-title">出口 IP 纯净度</span>
+      <span class="purity-score" id="pScore"></span>
+    </div>
+    <div class="purity-ip" id="pIp">还没测</div>
+    <div class="purity-body" id="pBody"></div>
+    <div class="purity-err" id="pErr"></div>
+    <div class="purity-meta" id="pMeta"></div>
+    <div class="actions" style="margin-top:8px">
+      <button id="btnPurity">检测纯净度</button>
+    </div>
+  </div>
+
   <div class="hint">开关关掉 = 全部直连（等于停用）。规则改动立刻生效，不用重启浏览器。</div>
 
 <script src="popup.js" type="module"></script>
