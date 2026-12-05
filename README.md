@@ -175,13 +175,13 @@ node test/build-source.mjs   # 打 AMO 的源码包 _dist/split-proxy-dist/*-sou
 
 ```powershell
 # 查一次（401=审核中，404=slug 不存在，200+public=已上架）
-node test/amo-check.mjs 分域代理-clash-分流
+node test/amo-check.mjs firefox-split-proxy
 
 # 一直等到上架，每 5 分钟查一次
-node test/amo-check.mjs 分域代理-clash-分流 --watch
+node test/amo-check.mjs firefox-split-proxy --watch
 
 # 上架后自动把 README 和 Release 说明换成商店链接
-node test/amo-check.mjs 分域代理-clash-分流 --apply
+node test/amo-check.mjs firefox-split-proxy --apply
 ```
 
 `--apply` 只改 `README.md` 和 `RELEASE-NOTES-<本地版本>.md` 两处，改完要自己看 `git diff` 再提交。
