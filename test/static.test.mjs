@@ -82,6 +82,149 @@ for (const f of ['match.js', 'purity.js', 'bg.js', 'popup.js', 'options.js']) {
   }
 }
 
+// ── 3b. import 的名字必须在目标文件里真的 export ──────────────────
+//
+// 这条是**血的教训**：`bg.js` 曾经写 `import { ..., isProbeHost } from './purity.js'`，
+// 而 `isProbeHost` 实际导出在 `match.js`。SyntaxError 只在模块求值那一刻炸，
+// 表现是 **后台脚本整个不启动** —— popup 发 'get' 永远没有回音，
+// 界面上就永远停在「读取中…」，看不出任何错误。
+//
+// `node --check` 查不出这个（它只看单文件语法，不解析 import 目标）。
+// 所以这里自己解析：把静态 import 的目标文件和名字抽出来，逐个核对。
+{
+  const files = ['match.js', 'purity.js', 'bg.js', 'popup.js', 'options.js'];
+  // 收集每个文件导出了什么（export function / export const / export {..}）
+  const exportsOf = new Map();
+  for (const f of files) {
+    const code = await read(f);
+    const names = new Set();
+    for (const m of code.matchAll(/^export\s+(?:async\s+)?function\s+([A-Za-z_$][\w$]*)/gm)) names.add(m[1]);
+    for (const m of code.matchAll(/^export\s+(?:const|let|var)\s+([A-Za-z_$][\w$]*)/gm)) names.add(m[1]);
+    exportsOf.set(f, names);
+  }
+  // 检查每个文件的静态 import
+  let checked = 0;
+  for (const f of files) {
+    const code = await read(f);
+    for (const m of code.matchAll(/import\s*\{([^}]+)\}\s*from\s*['"]\.\/([^'"]+)['"]/g)) {
+      const wantRaw = m[1].split(',').map((s) => s.trim()).filter(Boolean);
+      const target = m[2];
+      // 只核对 .js 同事文件（浏览器/Node 都按相对路径）
+      if (!exportsOf.has(target)) continue;
+      const have = exportsOf.get(target);
+      for (const want of wantRaw) {
+        // 处理 `a as b` 形式，取原名
+        const orig = want.split(/\s+as\s+/)[0].trim();
+        checked += 1;
+        ok(have.has(orig), `${f} 从 ${target} 导入的 ${orig} 确实存在`);
+      }
+    }
+  }
+  ok(checked > 0, `静态 import 的导出核对跑过了（${checked} 个名字）`);
+}
+
+// ── 3d. popup 的 'get' 必须真的能拿到设置 ────────────────────────
+//
+// 这是最贴近用户看到的那一屏。1.1.0 现场就是：popup 发 'get'，
+// 后台因为 import 错没启动，于是永远「读取中…」。
+// 这里用 stub 真跑一遍消息链路 —— 语法对、模块能加载还不够，
+// 得证明"发了消息有人接、接了能回"。
+{
+  const tmpDir = path.join(HERE, `.e2e-${Date.now()}`);
+  await fs.mkdir(tmpDir, { recursive: true });
+  try {
+    for (const name of ['bg.js', 'match.js', 'purity.js']) {
+      await fs.copyFile(path.join(SRC, name), path.join(tmpDir, name));
+    }
+    const probe = `
+let handler = null;
+const store = {};
+globalThis.browser = {
+  storage: { local: {
+    get: async (k) => (k in store ? { [k]: store[k] } : {}),
+    set: async (o) => Object.assign(store, o),
+  }, onChanged: { addListener() {} } },
+  proxy: { onRequest: { addListener() {} }, onError: { addListener() {} } },
+  runtime: { onMessage: { addListener(fn) { handler = fn; } } },
+};
+await import('./bg.js');
+await new Promise((r) => setTimeout(r, 300));
+if (!handler) { console.log('NO_HANDLER'); process.exit(1); }
+const reply = await new Promise((resolve) => {
+  const ret = handler({ type: 'get' }, {}, resolve);
+  if (ret !== true) resolve({ ok: false, error: 'listener 没返回 true' });
+  setTimeout(() => resolve({ ok: false, error: '5s 没 respond' }), 5000);
+});
+console.log('REPLY ' + JSON.stringify(reply));
+`;
+    await fs.writeFile(path.join(tmpDir, 'probe.mjs'), probe, 'utf8');
+    const r = spawnSync(process.execPath, [path.join(tmpDir, 'probe.mjs')], {
+      encoding: 'utf8', timeout: 30000,
+    });
+    const line = (r.stdout || '').split('\n').find((l) => l.startsWith('REPLY '));
+    let reply = null;
+    try { reply = JSON.parse(line.slice(6)); } catch { /* 下面报 */ }
+    ok(reply?.ok === true, "popup 发 'get' 能拿到设置（后台真跑起来了）",
+      (r.stderr || '').split('\n').filter(Boolean).slice(0, 2).join(' | '));
+    ok(reply?.settings?.mode === 'proxy', "'get' 返回的 mode 是默认的 proxy");
+    ok(Array.isArray(reply?.settings?.rules) && reply.settings.rules.length > 0, "'get' 返回解析好的规则数组");
+    ok(reply?.settings?.proxyPort === 7897, "'get' 返回默认代理端口 7897");
+  } finally {
+    await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
+// ── 3c. background 必须能真的跑起来（不是只有语法对）────────────────
+//
+// 上面那条查 import 名字，这条查"整个 bg.js 能不能被 load" ——
+// 它会把模块真求值一次，任何 import 错误、顶层异常都会暴露。
+// 用一个最小替身模拟 browser API，证明模块初始化那段能走完。
+{
+  const tmpDir = path.join(HERE, `.bg-eval-${Date.now()}`);
+  await fs.mkdir(tmpDir, { recursive: true });
+  try {
+    // 把 src 拷进去（bg.js 要 import 同目录的 match/purity）
+    for (const name of ['bg.js', 'match.js', 'purity.js']) {
+      await fs.copyFile(path.join(SRC, name), path.join(tmpDir, name));
+    }
+    // 造一个 stub，把 browser 全局塞进去再 import
+    const stub = [
+      `globalThis.browser = {`,
+      `  storage: { local: { get: async () => ({}), set: async () => {} }, onChanged: { addListener() {} } },`,
+      `  proxy: { onRequest: { addListener() {} }, onError: { addListener() {} } },`,
+      `  runtime: { onMessage: { addListener() {} } },`,
+      `};`,
+      `await import('./bg.js');`,
+      `console.log('BG_OK');`,
+    ].join('\n');
+    await fs.writeFile(path.join(tmpDir, 'entry.mjs'), stub, 'utf8');
+    const r = spawnSync(process.execPath, [path.join(tmpDir, 'entry.mjs')], {
+      encoding: 'utf8', timeout: 30000,
+    });
+    ok(r.status === 0 && /BG_OK/.test(r.stdout || ''),
+      'bg.js 能被真的加载起来（import 全对、顶层不抛）',
+      (r.stderr || '').split('\n').filter(Boolean).slice(0, 3).join(' | '));
+  } finally {
+    await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
+// ── 3e. src/ 里不该有点开头的临时文件 ─────────────────────────────
+//
+// 打包脚本原来会把 src/ 下所有东西都装进去。我跑对照实验时往 src/ 写了
+// `.boot-probe.mjs`，结果它被打进了 1.1.1 的包里 —— AMO 审核会问"这是什么"。
+// build.mjs 现在跳过点开头的文件，这条断言守住"src 本身也得干净"。
+{
+  const SRC_DIR = path.join(HERE, '..', 'src');
+  const stray = (await fs.readdir(SRC_DIR, { withFileTypes: true }))
+    .filter((e) => e.name.startsWith('.'))
+    .map((e) => e.name);
+  ok(stray.length === 0, 'src/ 里没有点开头的临时文件', stray.join(', '));
+
+  const build = await fs.readFile(path.join(HERE, 'build.mjs'), 'utf8');
+  ok(/startsWith\('\.'\)/.test(build), 'build.mjs 跳过点开头的文件（不把调试残留打进包）');
+}
+
 // ── 4. HTML/JS 的 id 一致性（白屏与死按钮的头号原因）────────────────
 const idsIn = (html) => new Set([...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]));
 for (const [htmlFile, jsFile] of [['popup.html', 'popup.js'], ['options.html', 'options.js']]) {
@@ -157,6 +300,18 @@ for (const f of ['popup.html', 'options.html']) {
   // 界面不许用 innerHTML（AMO 会标 UNSAFE_VAR_ASSIGNMENT，且这里有 API 返回的字符串）
   ok(!/\.innerHTML\s*=/.test(popupJs), 'popup.js 不用 innerHTML（用 DOM API 拼）');
   ok(/textContent/.test(popupJs), 'popup.js 用 textContent 写文本');
+
+  /* send() 必须有超时兜底。
+   *
+   * 1.1.0 的现场：后台因 import 名字写错没启动，popup 发 'get' 后 Promise
+   * 永远 pending，界面永远停在「读取中…」，用户完全看不出哪里坏了。
+   * sendMessage 在后台不存在时**不会 reject** —— 这就是超时兜底的唯一理由。 */
+  ok(/SEND_TIMEOUT/.test(popupJs), 'popup.js 的 send() 有超时');
+  ok(/setTimeout/.test(popupJs), '超时用 setTimeout 实现');
+  ok(/后台脚本.*没响应|没响应/.test(popupJs), '超时后明确说"后台没响应"，不让人猜');
+  ok(/showFatal/.test(popupJs), '拿不到状态时走 showFatal（不留"读取中"）');
+  // 保存失败要把开关拨回去，不能显示成"已经改了"
+  ok(/e\.target\.checked = !e\.target\.checked/.test(popupJs), '保存失败时开关回弹');
 
   /* IPv6 出口的处理。
    *

@@ -8,7 +8,42 @@
  */
 const api = typeof browser !== 'undefined' ? browser : chrome;
 const $ = (id) => document.getElementById(id);
-const send = (msg) => api.runtime.sendMessage(msg);
+
+/**
+ * 发消息给后台，带超时。
+ *
+ * 为什么必须有超时：后台脚本如果因为 import 错误之类的原因根本没启动，
+ * `sendMessage` 不会 reject，那个 Promise **永远 pending** ——
+ * 界面就永远停在「读取中…」，用户完全看不出哪里坏了。
+ * （1.1.0 发布版就是这个坑：bg.js 有个 import 写错了名字，后台没起来。）
+ *
+ * 现在超时了就明确说"后台没响应"，让人知道该去 about:debugging 看错误。
+ */
+const SEND_TIMEOUT = 8000;
+function send(msg, timeout = SEND_TIMEOUT) {
+  return new Promise((resolve) => {
+    let done = false;
+    const timer = setTimeout(() => {
+      if (done) return;
+      done = true;
+      resolve({
+        ok: false,
+        error: `后台脚本 ${Math.round(timeout / 1000)} 秒没响应 —— 多半是它没启动起来（去 about:debugging 看这个扩展的错误）`,
+      });
+    }, timeout);
+    api.runtime.sendMessage(msg).then((value) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      resolve(value);
+    }).catch((error) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      resolve({ ok: false, error: String(error?.message || error) });
+    });
+  });
+}
 
 function render(view) {
   const s = view.settings || {};
@@ -38,9 +73,30 @@ function render(view) {
   }));
 }
 
+/** 后台没起来时把话说清楚，别再停在"读取中"让人猜 */
+function showFatal(message) {
+  $('stateText').textContent = '后台没响应';
+  $('stateText').style.color = 'var(--bad)';
+  $('proxyAddr').textContent = '—';
+  $('ruleCount').textContent = '—';
+  $('counts').textContent = '—';
+  const box = $('hosts');
+  const d = document.createElement('div');
+  d.className = 'host';
+  d.style.color = 'var(--bad)';
+  d.style.whiteSpace = 'normal';
+  d.textContent = message || '拿不到后台状态';
+  box.replaceChildren(d);
+}
+
 async function refresh() {
   const res = await send({ type: 'get' });
-  if (res?.ok) render(res);
+  if (res?.ok) {
+    $('stateText').style.color = '';
+    render(res);
+  } else {
+    showFatal(res?.error);
+  }
 }
 
 $('modeToggle').addEventListener('change', async (e) => {
@@ -48,6 +104,10 @@ $('modeToggle').addEventListener('change', async (e) => {
   if (res?.ok) {
     const after = await send({ type: 'get' });
     render({ settings: res.settings, stats: after?.stats });
+  } else {
+    // 保存失败要把开关拨回去，不能让它看起来是"已经改了"
+    e.target.checked = !e.target.checked;
+    showFatal(res?.error);
   }
 });
 

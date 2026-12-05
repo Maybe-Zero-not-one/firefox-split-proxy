@@ -8,8 +8,8 @@
  * （这就是 match.js 全是纯函数、没有任何 IO 的原因）。
  */
 
-import { decideTarget, parseRules, hostOf } from './match.js';
-import { normalizeProvider, judge, scoreOf, isProbeHost } from './purity.js';
+import { decideTarget, parseRules, hostOf, isProbeHost } from './match.js';
+import { normalizeProvider, judge, scoreOf } from './purity.js';
 
 const api = typeof browser !== 'undefined' ? browser : chrome;
 

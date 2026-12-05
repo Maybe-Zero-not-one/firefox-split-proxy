@@ -29,10 +29,17 @@ const out = path.join(DIST, `split-proxy-${version}.xpi`);
 const tmp = path.join(DIST, `.tmp-${Date.now()}.zip`);
 const q = (s) => s.replace(/'/g, "''");
 
-/** 递归收集 src 下所有文件，返回 { full, entry } */
+/**
+ * 递归收集 src 下所有文件，返回 { full, entry }
+ *
+ * 点开头的文件/目录跳过：`.boot-probe.mjs` 这种调试残留曾经被打进 1.1.1 的包里。
+ * 打包脚本"把目录里所有东西都装"是错的默认 —— 打进一个临时探针文件，
+ * AMO 审核会问"这是什么"，用户下载下来也会多一个不认识的文件。
+ */
 async function collect(dir, base = dir) {
   const out = [];
   for (const e of await fs.readdir(dir, { withFileTypes: true })) {
+    if (e.name.startsWith('.')) continue;
     const full = path.join(dir, e.name);
     if (e.isDirectory()) out.push(...await collect(full, base));
     else out.push({ full, entry: path.relative(base, full).split(path.sep).join('/') });

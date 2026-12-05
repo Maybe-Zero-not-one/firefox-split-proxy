@@ -6,10 +6,15 @@ Firefox 扩展。规则内的站点走本地 Clash，其余保持直连。**只�
 
 **安装（推荐）**：[Firefox 附加组件商店](https://addons.mozilla.org/zh-CN/firefox/addon/firefox-split-proxy/) 一键安装 —— 无需改任何设置。
 
-**离线安装**：[Releases](https://github.com/Maybe-Zero-not-one/firefox-split-proxy/releases/latest) 取 `split-proxy-1.1.0.xpi`（需要 `xpinstall.signatures.required=false`）。
+**离线安装**：[Releases](https://github.com/Maybe-Zero-not-one/firefox-split-proxy/releases/latest) 取 `split-proxy-1.1.1.xpi`（需要 `xpinstall.signatures.required=false`）。
 
-> 三个渠道现在都是 **1.1.0**：商店、GitHub Releases、本地源码。
+> 三个渠道现在都是 **1.1.1**：商店、GitHub Releases、本地源码。
 > 1.1.0 加了**出口 IP 纯净度检测**（点面板上的「检测纯净度」）。
+>
+> **1.1.1 是修 1.1.0 的启动失败**：`bg.js` 把一个函数从错误的模块 import 了
+> （`isProbeHost` 实际在 `match.js`，却写成从 `purity.js` 拿），模块加载直接报
+> `SyntaxError`，后台脚本整个不启动 —— 表现就是面板永远停在「读取中…」。
+> 1.1.0 有用（请不要装），装 1.1.1。
 
 ```
                     ┌─ 规则内（github.com …）→ 127.0.0.1:7897 (Clash) → 出口 211.20.x.x
@@ -64,7 +69,7 @@ about:debugging#/runtime/this-firefox
 ### 方式 B：装 xpi 并允许未签名（长期用）
 
 1. `about:config` → `xpinstall.signatures.required` 设为 `false`
-2. `about:addons` → 右上齿轮 → 从文件安装附加组件 → 选 `firefox-addons\_dist\split-proxy-dist\split-proxy-1.1.0.xpi`
+2. `about:addons` → 右上齿轮 → 从文件安装附加组件 → 选 `firefox-addons\_dist\split-proxy-dist\split-proxy-1.1.1.xpi`
 
 > 你机器上 `D:\Firefox` 可写（当前用户不是管理员但目录权限允许），
 > 所以也可以走企业策略法（`distribution/policies.json` 里 `ExtensionSettings` 白名单），
